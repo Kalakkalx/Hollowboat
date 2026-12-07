@@ -1,0 +1,14 @@
+'use strict';
+const form=document.querySelector('#inquiry'), send=document.querySelector('#send'), statusEl=document.querySelector('#status'), fallback=document.querySelector('#fallback'), draft=document.querySelector('#draft'), emailLink=document.querySelector('#emailLink');
+const api=window.HOLLOWBOAT_API || ''; const email='devfromasia@gmail.com';
+if(api){send.textContent='Send inquiry ↗';document.querySelector('#mode').textContent='Your inquiry is sent directly to the studio. Email is available as a fallback.';}
+else{document.querySelector('#mode').textContent='This opens a prefilled email. Please press Send in your email app to deliver your inquiry.';}
+send.disabled=false;document.querySelector('#copy').disabled=false;
+let requestId=crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+function details(){return Object.fromEntries(new FormData(form));}
+function text(d){return `Hello hollowboat,\n\nI'd like to discuss a website project.\n\nName: ${d.name}\nBusiness: ${d.business}\nLocation: ${d.location}\nBudget: ${d.budget}\nEmail: ${d.email}\n\nProject details:\n${d.message || '(not provided)'}\n`;}
+function expose(d){draft.value=text(d);emailLink.href=`mailto:${email}?subject=${encodeURIComponent('New hollowboat inquiry')}&body=${encodeURIComponent(draft.value)}`;fallback.classList.remove('hidden');}
+function say(message,error=false){statusEl.textContent=message;statusEl.classList.toggle('error',error);}
+form.addEventListener('submit',async e=>{e.preventDefault();if(!form.reportValidity())return;const d=details();expose(d);if(!api){say('Email draft prepared. Your inquiry has not been sent yet.');location.href=emailLink.href;return;}send.disabled=true;send.textContent='Sending…';const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);try{const res=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d,requestId}),signal:controller.signal});const result=await res.json();if(!res.ok||result.ok!==true)throw Error('Not confirmed');try{sessionStorage.setItem('hollowboat-confirmed','yes');}catch{}location.href='thankyou.html';}catch{say('Delivery could not be confirmed. Your details are still here. Retry, copy your inquiry, or send it by email.',true);}finally{clearTimeout(timer);send.disabled=false;send.textContent='Send inquiry ↗';}});
+document.querySelector('#copy').addEventListener('click',async()=>{if(!form.reportValidity())return;expose(details());try{await navigator.clipboard.writeText(draft.value);say('Inquiry copied. Paste it into an email or Instagram message.');}catch{draft.focus();draft.select();say('Select and copy the inquiry below manually.');}});
+form.addEventListener('input',()=>{if(!fallback.classList.contains('hidden'))expose(details());});
